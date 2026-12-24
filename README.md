@@ -64,3 +64,7 @@ Execute `./build.sh` com rustc 1.85, GCC e GNU binutils com suporte a strip --st
 ## Versão otimizada
 
 O binário Linux x86-64 usa glibc 2.36 ou posterior e a compilação requer um linker com suporte a `-z pack-relative-relocs`. A biblioteca libuchardet é carregada sob demanda para detectar codificações. Consulte a [comparação atual de navegação e colagem](navegacao.md) e a [verificação anterior do PDF](verificacao.md). A autonomia desta versão ainda não foi medida.
+
+## Licença
+
+O NitroPad Ultra Lite é distribuído sob a [licença MIT](LICENSE).
