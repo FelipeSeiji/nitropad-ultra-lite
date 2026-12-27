@@ -2,23 +2,17 @@
 set -eu
 cd "$(dirname "$0")"
 bin="$HOME/.local/bin"
-apps="$HOME/.local/share/applications"
-icons="$HOME/.local/share/icons/hicolor/scalable/apps"
-cfg="$HOME/.config/nitropad"
-mkdir -p "$bin" "$apps" "$icons" "$cfg"
-install -m755 nitropad "$bin/nitropad"
-install -m644 nitropad.svg "$icons/nitropad.svg"
-if [ ! -e "$cfg/nitropad.conf" ]; then install -m600 nitropad.conf "$cfg/nitropad.conf"; fi
-cat >"$apps/nitropad.desktop" <<DESKTOP
+data="$HOME/.local/share"
+install -Dm755 nitropad "$bin/nitropad-rust"
+install -Dm644 nitropad.svg "$data/icons/hicolor/scalable/apps/nitropad-rust.svg"
+mkdir -p "$data/applications"
+cat > "$data/applications/nitropad-rust.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=NitroPad Ultra Lite
-GenericName=Editor de texto
-Comment=Editar arquivos de texto com baixo consumo de memória
-Exec="$bin/nitropad" %f
-Icon=nitropad
+Name=NitroPad Rust
+Exec="$bin/nitropad-rust" %f
+Icon=nitropad-rust
 Terminal=false
 Categories=Utility;TextEditor;
 MimeType=text/plain;
-StartupNotify=false
 DESKTOP

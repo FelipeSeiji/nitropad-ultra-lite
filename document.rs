@@ -43,18 +43,8 @@ fn next(s: &str, i: usize) -> usize {
     i + s[i..].chars().next().map_or(0, char::len_utf8)
 }
 fn word(c: char) -> bool {
-    extern "C" {
-        fn g_unichar_isalnum(ch: u32) -> i32;
-    }
-    c == '_'
-        || if c.is_ascii() {
-            c.is_ascii_alphanumeric()
-        } else {
-            unsafe { g_unichar_isalnum(c as u32) != 0 }
-        }
+    c == '_' || c.is_alphanumeric()
 }
-// x86-64 includes SSE2. A UTF-8 codepoint starts at every byte outside
-// 0x80..0xbf. Sum the matching bytes in two lanes without reading past s.
 fn count_bytes<const LF: bool>(s: &str) -> usize {
     use core::arch::x86_64::*;
     let mut blocks = s.as_bytes().chunks_exact(16);
@@ -266,10 +256,10 @@ impl Doc {
         self.saved = usize::MAX;
         self.group = false;
     }
-    fn save(&mut self, as_new: bool) -> bool {
+    fn save(&mut self, screen: &mut Screen, as_new: bool) -> bool {
         let mut path = self.path.clone();
         if as_new || path.is_empty() {
-            let (r, p) = dlg(&["--getsavefilename", &path]);
+            let (r, p) = screen.dlg(&["--getsavefilename", &path]);
             if r != 0 || p.is_empty() {
                 return false;
             }
@@ -277,18 +267,20 @@ impl Doc {
         }
         if exists(&path)
             && (path != self.path || stamp(&path) != self.stamp)
-            && dlg(&[
-                "--warningyesno",
-                "O destino já existe ou mudou no disco. Substituir?",
-            ])
-            .0 != 0
+            && screen
+                .dlg(&[
+                    "--warningyesno",
+                    "O destino já existe ou mudou no disco. Substituir?",
+                ])
+                .0
+                != 0
         {
             return false;
         }
         if path == self.path
             && self.stamp != [0; 4]
             && !exists(&path)
-            && dlg(&["--yesno", "Arquivo removido. Recriar?"]).0 != 0
+            && screen.dlg(&["--yesno", "Arquivo removido. Recriar?"]).0 != 0
         {
             return false;
         }
@@ -296,7 +288,7 @@ impl Doc {
             write(&path, self.s.as_bytes())
         } else {
             let Some(data) = encode(&self.s, &self.enc, self.eol, self.bom) else {
-                alert("Texto incompatível com a codificação. Selecione UTF-8.");
+                screen.alert("Texto incompatível com a codificação. Selecione UTF-8.");
                 return false;
             };
             write(&path, &data)
@@ -307,26 +299,27 @@ impl Doc {
             self.saved = self.rev;
             self.group = false
         } else {
-            alert("Falha ao gravar. O documento permanece aberto.")
+            screen.alert("Falha ao gravar. O documento permanece aberto.")
         }
         ok
     }
-    fn confirm(&mut self) -> bool {
+    fn confirm(&mut self, screen: &mut Screen) -> bool {
         if !self.dirty() {
             return true;
         }
-        match dlg(&[
-            "--warningyesnocancel",
-            "Salvar alterações antes de continuar?",
-        ])
-        .0
+        match screen
+            .dlg(&[
+                "--warningyesnocancel",
+                "Salvar alterações antes de continuar?",
+            ])
+            .0
         {
-            0 => self.save(false),
+            0 => self.save(screen, false),
             1 => true,
             _ => false,
         }
     }
-    fn load(&mut self, path: &str, enc: &str) -> bool {
+    fn load(&mut self, screen: &mut Screen, path: &str, enc: &str) -> bool {
         let path = real(path);
         let value = if path.is_empty() || !exists(&path) {
             Some((
@@ -343,7 +336,7 @@ impl Doc {
             read_doc(&path).and_then(|b| decode(b, enc))
         };
         let Some((s, enc, eol, bom)) = value else {
-            alert("Não foi possível abrir o arquivo. Confira o acesso e a codificação.");
+            screen.alert("Não foi possível abrir o arquivo. Confira o acesso e a codificação.");
             return false;
         };
         *self = Doc {
@@ -405,28 +398,13 @@ impl Doc {
         }
         let sub = &self.s[start..end];
         if self.case {
-            extern "C" {
-                fn memmem(h: S, n: usize, q: S, m: usize) -> S;
-                fn g_strrstr_len(h: S, n: isize, q: S) -> S;
-            }
-            let h = sub.as_ptr().cast();
-            let found = unsafe {
-                if back {
-                    g_strrstr_len(h, sub.len() as isize, c(q).as_ptr())
-                } else {
-                    memmem(h, sub.len(), q.as_ptr().cast(), q.len())
-                }
-            };
-            if found.is_null() {
-                return None;
-            }
-            let p = found as usize - h as usize + start;
-            return Some((p, p + q.len()));
+            let off = if back { sub.rfind(q) } else { sub.find(q) }? + start;
+            return Some((off, off + q.len()));
         }
         let check = |(i, _): (usize, char)| {
             let mut it = sub[i..].chars();
             for ch in q.chars() {
-                if unsafe { g_unichar_tolower(it.next()? as u32) != g_unichar_tolower(ch as u32) } {
+                if !it.next()?.to_lowercase().eq(ch.to_lowercase()) {
                     return None;
                 }
             }

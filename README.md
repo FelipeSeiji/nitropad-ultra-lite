@@ -1,25 +1,42 @@
-# NitroPad Ultra Lite
+# NitroPad Rust 1.1.0 • Linux x86-64
 
-Editor de texto para Linux x86-64 escrito em Rust. A interface usa X11 ou XWayland, Cairo e Pango. O editor não utiliza GTK. Os diálogos usam o KDialog do KDE sob demanda. Não é necessário iniciar um serviço do NitroPad.
+[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/raw/main/dist/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
 
-[Baixar para Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/latest) · [Medições de recursos](navegacao.md)
+Se clonou o repositório, execute `./build.sh` antes de instalar. Os relatórios de desempenho anteriores à versão 1.1.0 descrevem a implementação antiga.
 
-Para instalar, extraia o ZIP da versão publicada, abra a pasta NitroPad no terminal e execute `./instalar.sh`. Se você clonou o repositório, execute `./build.sh` antes de instalar.
+Extraia o pacote e execute `./nitropad`. A interface é única. Para adicionar ao menu de aplicativos, execute `./instalar.sh` sem sudo. Instala em ~/.local/bin/nitropad-rust e compartilha as preferências com o original. Para compilar a partir dos fontes, use `cargo build --release --locked` nesta pasta com Rust estável, linker e acesso às dependências do Cargo. O executável fica em target/x86_64-unknown-linux-gnu/release/.
 
-## Abrir e instalar
+O editor usa Rust, chamadas diretas ao Linux e o protocolo X11. Requer X11 local ou XWayland e fontes DejaVu Sans e DejaVu Sans Mono. Usa fc-match para localizar outras fontes. Enter confirma e Esc cancela nos diálogos internos. A prévia abre um PDF pelo xdg-open e a impressão usa lp do CUPS. A prévia pode deixar um PDF temporário em /tmp. Impressão física não verificada.
 
-Abra o menu de aplicativos e procure NitroPad Ultra Lite. Outra opção é executar `~/.local/bin/nitropad`. Para reinstalar a partir deste diretório, execute `./instalar.sh` sem sudo. O instalador não troca o editor padrão e preserva as preferências locais.
+## RAM observada
+
+RSS em KiB do processo no Linux com Xvfb. Cada documento ASCII tinha linhas de 49 bytes incluindo LF. Após abrir, inseri abc e uma quebra no início e salvei. Amostras de /proc/PID/smaps_rollup em repouso, sem incluir o servidor gráfico ou programas externos. Não representam picos nem um limite.
+
+| Documento | Ao abrir | Após edição e gravação |
+|---|---:|---:|
+| Vazio | 720 | — |
+| 4 KiB | 724 | 724 |
+| 32 KiB | 724 | 776 |
+| 64 KiB | 796 | 800 |
+| 128 KiB | 860 | 864 |
+| 256 KiB | 988 | 996 |
+| 1 MiB | 1876 | 1944 |
+| 4 MiB | 5168 | 9396 |
+| Amostra com vários alfabetos | 1128 | — |
+
+Histórico extenso, fontes adicionais, alfabetos complexos, buscas e arquivos grandes podem elevar o consumo acima de 1 MiB.
+
+## Compatibilidade
+
+Detecção por BOM, UTF-8 e chardetng. Confira acentos antes de salvar e use Abrir com codificação quando necessário. O conjunto de codificações de encoding_rs difere do GLib. Finais mistos são normalizados. A entrada direta pelo X11 não oferece IME completo. A área de transferência externa tem limite de 16 MiB. A composição de texto na tela pode diferir do PDF, que usa DejaVu Sans Mono. A compatibilidade integral com todos os ambientes do original não foi validada.
 
 ```sh
-nitropad
-nitropad notas.txt
-nitropad --jump 12 --tab-width 2 notas.txt
-nitropad --codeset WINDOWS-1252 legado.txt
-printf 'Olá, mundo!\n' | nitropad -
+./nitropad
+./nitropad notas.txt
+./nitropad --jump 12 --tab-width 2 notas.txt
+./nitropad --codeset WINDOWS-1252 legado.txt
+printf 'Olá, mundo!\n' | ./nitropad -
 ```
-
-O editor reconhece UTF-8, BOM UTF-8/UTF-16 e usa uchardet como heurística para outros textos. Se a detecção errar, use Arquivo → Abrir com codificação e informe o nome da codificação. Confira os acentos antes de salvar. Uma única convenção LF, CRLF ou CR é usada por documento. Arquivos com terminações misturadas são normalizados. O editor recusa texto que continue contendo NUL após a conversão.
-
 ## Teclas
 
 | Ação | Atalho |
@@ -45,26 +62,8 @@ O menu Arquivo mostra estatísticas do documento e, quando houver, da seleção.
 
 Abra Opções → Editar preferências. O arquivo ativo é `~/.config/nitropad/nitropad.conf`. Salve e pressione F5 na janela original. O tema escuro usa as cores configuradas, e o claro possui uma paleta própria. As dimensões iniciais valem na próxima abertura.
 
-- Use seis dígitos hexadecimais nas cores. Escolha a família e o tamanho de fonte no formato Pango, como `fonte=DejaVu Sans Mono 13`.
+- Use seis dígitos hexadecimais nas cores. Escolha a família e o tamanho de fonte com nome e tamanho, como `fonte=DejaVu Sans Mono 13`.
 - `tab=4` aceita de 1 a 32. `espacos=1` substitui a tabulação por espaços na inserção. `recuo=1` repete a indentação ao criar uma linha.
 - `historico_mib=32` configura o orçamento aproximado do histórico. A última alteração sempre é mantida. Zero remove o limite. Desfazer e refazer não gravam o histórico em disco.
 - `tecla.f=buscar` associa uma ação a Ctrl+F. Exemplos de ações incluem abrir, salvar, como, stats, buscar, next, prev, replace, allrep, undo, redo, jump, wrap, numbers e light.
 - `emacs=1` habilita atalhos opcionais, incluindo Ctrl+A/E, Ctrl+B/F, Ctrl+P/N e Ctrl+X seguido de Ctrl+S para gravar.
-
-## Dados, impressão e limites
-
-A gravação usa substituição consistente e durável do GLib. O editor avisa se observar mudança na identidade, tamanho ou data do arquivo. Evite edições simultâneas. Substituição atômica pode mudar a identidade do arquivo e separar links físicos. O documento fica na memória e o custo aumenta com o número de linhas. Substituir tudo pode exigir cópias do texto para permitir desfazer.
-
-A prévia e a impressão geram um PDF A4 com Cairo e Pango. A prévia abre o PDF temporário com o visualizador do sistema. O PDF pode permanecer no diretório temporário após a leitura. Imprimir envia o PDF ao destino padrão do CUPS após confirmação. Arquivos grandes, fontes alternativas e diálogos podem consumir mais memória que a janela principal. A cópia via X11 é limitada a 16 MiB por seleção.
-
-## Compilar
-
-Execute `./build.sh` com rustc 1.85, GCC e GNU binutils com suporte a strip --strip-section-headers. A compilação acessa as bibliotecas compartilhadas do Linux diretamente. Requer X11, Cairo, Pango, PangoCairo, GLib, GObject e uchardet. Para os diálogos, instale kdialog. Para imprimir, instale o cliente CUPS (lp). A prévia usa xdg-open e um visualizador de PDF. A interface e a estrutura statx usam a ABI Linux x86-64. O binário não requer o compilador para executar.
-
-## Versão otimizada
-
-O binário Linux x86-64 usa glibc 2.36 ou posterior e a compilação requer um linker com suporte a `-z pack-relative-relocs`. A biblioteca libuchardet é carregada sob demanda para detectar codificações. Consulte a [comparação atual de navegação e colagem](navegacao.md) e a [verificação anterior do PDF](verificacao.md). A autonomia desta versão ainda não foi medida.
-
-## Licença
-
-O NitroPad Ultra Lite é distribuído sob a [licença MIT](LICENSE).
