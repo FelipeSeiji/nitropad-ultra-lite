@@ -57,7 +57,10 @@ impl FontFile {
             data,
             len: len as usize,
         };
+        // Sparse font lookups should not trigger linear read-ahead.
+        unsafe { sys(28, data as _, len as usize, 1); }
         result.face()?;
+        result.release();
         Some(result)
     }
     fn face(&self) -> Option<ttf_parser::Face<'_>> {
@@ -132,6 +135,7 @@ impl Font {
             * px
             + face.units_per_em() as usize / 2)
             / face.units_per_em() as usize;
+        source.release();
         let h = (px * 5 / 4 + 3).max(13);
         Self {
             extra: Vec::new(),
@@ -176,6 +180,9 @@ impl Font {
             let mut alpha = vec![0; width * self.h];
             o.r.for_each_pixel(|i, v| alpha[i] = (v * 255.) as u8);
             self.cache[idx] = Some(Glyph { ch, width, alpha });
+            // Cache the raster, not the file pages used to build it.
+            self.source.release();
+            if let Some(f)=&self.fallback {f.release();}
         }
         self.cache[idx].as_ref().unwrap()
     }
