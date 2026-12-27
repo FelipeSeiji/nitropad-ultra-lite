@@ -1,8 +1,8 @@
 # NitroPad Rust 1.1.0 • Linux x86-64
 
-[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/raw/main/dist/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
+[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/download/v1.1.0/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
 
-Se clonou o repositório, execute `./build.sh` antes de instalar. Os relatórios de desempenho anteriores à versão 1.1.0 descrevem a implementação antiga.
+Se clonou o repositório, execute `./build.sh` antes de instalar.
 
 Extraia o pacote e execute `./nitropad`. A interface é única. Para adicionar ao menu de aplicativos, execute `./instalar.sh` sem sudo. Instala em ~/.local/bin/nitropad-rust e compartilha as preferências com o original. Para compilar a partir dos fontes, use `cargo build --release --locked` nesta pasta com Rust estável, linker e acesso às dependências do Cargo. O executável fica em target/x86_64-unknown-linux-gnu/release/.
 
