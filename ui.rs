@@ -242,6 +242,8 @@ impl Ui {
             bar.text(&mut self.screen.small, buttons[i] + 12, name, colors[2]);
         }
         bar.show(&mut self.screen.x, 0, 0);
+        drop(bar);
+        self.screen.small.release();
         let mut y = bh + 6;
         self.screen.x.fill(0, bh, w, 6, colors[0]);
         let mut p = self.first;
@@ -338,6 +340,8 @@ impl Ui {
             y += lh;
             p = n;
         }
+        drop(band);
+        self.screen.body.release();
         self.screen.x.fill(0, y, w, h - y - bh, colors[0]);
         let total = m.lines.len().max(1);
         let rail = (h - 2 * bh).max(1);
@@ -406,7 +410,6 @@ impl Ui {
         self.screen.x.flush();
         self.screen.body.release();
         self.screen.small.release();
-        drop(band);
         unsafe {
             (*core::ptr::addr_of_mut!(HEAP)).trim(0);
         }
