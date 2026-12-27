@@ -100,6 +100,14 @@ fn real(path: &str) -> String {
 }
 fn read_all(fd: usize) -> Option<Vec<u8>> {
     let mut data = Vec::new();
+    // Linux x86_64 fstat. Treat size as a hint only (pipes, /proc, growing files).
+    let mut info = [0u64; 18];
+    if unsafe { sys(5, fd, info.as_mut_ptr() as _, 0) } == 0
+        && info[3] & 0o170000 == 0o100000
+        && info[6] > 8192
+    {
+        let _ = data.try_reserve_exact((info[6] as usize).min(256 << 20));
+    }
     let mut b = [0u8; 8192];
     loop {
         let n = unsafe { sys(0, fd, b.as_mut_ptr() as _, b.len()) };

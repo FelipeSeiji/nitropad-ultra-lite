@@ -162,9 +162,9 @@ impl Ui {
                         continue;
                     }
                     if x >= self.screen.x.w - 7 {
-                        let ln = (((y - bh).max(0) as usize * m.lines.len())
+                        let ln = (((y - bh).max(0) as usize * m.line_count())
                             / ((self.screen.x.h - 2 * bh).max(1) as usize))
-                            .min(m.lines.len() - 1);
+                            .min(m.line_count() - 1);
                         self.first = m.start(ln);
                         follow = false;
                         continue;
@@ -227,7 +227,11 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
         }
         let (option, inline) = s.split_once('=').unwrap_or((s, ""));
         let mut argument = || {
-            let value = if option.len() == s.len() { it.next().unwrap_or("") } else { inline };
+            let value = if option.len() == s.len() {
+                it.next().unwrap_or("")
+            } else {
+                inline
+            };
             if value.is_empty() {
                 msg(b"Falta valor para opcao. Consulte --help.\n");
                 exit(1)
@@ -248,10 +252,12 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
                 exit(0)
             }
             "--jump" => jump = argument().parse().unwrap_or(1),
-            "--tab-width" => tab = Some(argument().parse::<usize>().unwrap_or_else(|_| {
-                msg(b"Largura de tabulacao invalida.\n");
-                exit(1)
-            })),
+            "--tab-width" => {
+                tab = Some(argument().parse::<usize>().unwrap_or_else(|_| {
+                    msg(b"Largura de tabulacao invalida.\n");
+                    exit(1)
+                }))
+            }
             "--codeset" => enc = argument().into(),
             "--display" => display = Some(argument()),
             _ => paths.push(s),
@@ -341,7 +347,7 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
     } else if !m.load(&mut u.screen, &path, &enc) {
         exit(1)
     }
-    m.go(m.start(jump.clamp(1, m.lines.len()) - 1), false);
+    m.go(m.start(jump.clamp(1, m.line_count()) - 1), false);
     if let Some(n) = tab {
         u.tab = n.clamp(1, 32)
     }

@@ -143,7 +143,7 @@ impl Ui {
             "jump" => {
                 if let Some(v) = self.screen.ask("Ir à linha", &num(m.line(m.pos) + 1)) {
                     if let Ok(n) = v.parse::<usize>() {
-                        m.go(m.start(n.clamp(1, m.lines.len()) - 1), false)
+                        m.go(m.start(n.clamp(1, m.line_count()) - 1), false)
                     }
                 }
             }

@@ -16,6 +16,8 @@ struct Doc {
     eol: usize,
     bom: bool,
     stamp: [u64; 4],
+    // Before the first edit, large documents need only one offset per 16 lines.
+    sparse_count: usize,
     lines: Vec<u32>,
     high_bits: Vec<u32>,
     // From split onwards, line starts are distances from the end.
@@ -88,6 +90,35 @@ fn stats(s: &str) -> String {
 impl Doc {
     fn index(&mut self) {
         let count = count_bytes::<true>(&self.s) + 1;
+        if count >= 65536 && self.s.len() <= u32::MAX as usize {
+            self.lines = Vec::with_capacity(count.div_ceil(16));
+            self.lines.push(0);
+            let mut line = 0;
+            let mut prev = 0;
+            for (i, b) in self.s.bytes().enumerate() {
+                if b == 10 {
+                    // Bound the work of a lookup even for irregular files.
+                    if i - prev > 16384 {
+                        return self.dense_index(count);
+                    }
+                    prev = i + 1;
+                    line += 1;
+                    if line % 16 == 0 {
+                        self.lines.push(prev as u32);
+                    }
+                }
+            }
+            self.sparse_count = count;
+            self.high_bits = Vec::new();
+            return;
+        }
+        self.dense_index(count);
+    }
+    fn line_count(&self) -> usize {
+        self.sparse_count.max(self.lines.len())
+    }
+    fn dense_index(&mut self, count: usize) {
+        self.sparse_count = 0;
         self.lines = alloc::vec![0;count];
         if self.s.len() > u32::MAX as usize {
             self.high_bits.resize(count, 0);
@@ -115,6 +146,17 @@ impl Doc {
         }
     }
     fn start(&self, n: usize) -> usize {
+        if self.sparse_count != 0 {
+            let mut pos = self.lines[n / 16] as usize;
+            for _ in 0..n % 16 {
+                pos += self.s.as_bytes()[pos..]
+                    .iter()
+                    .position(|&b| b == 10)
+                    .unwrap()
+                    + 1;
+            }
+            return pos;
+        }
         let d = self.offset(n);
         if n < self.split {
             d
@@ -123,6 +165,11 @@ impl Doc {
         }
     }
     fn line(&self, p: usize) -> usize {
+        if self.sparse_count != 0 {
+            let block = self.lines.partition_point(|&x| x as usize <= p) - 1;
+            let start = self.lines[block] as usize;
+            return block * 16 + count_bytes::<true>(&self.s[start..p]);
+        }
         let (mut lo, mut hi) = (0, self.lines.len());
         while lo + 1 < hi {
             let mid = (lo + hi) / 2;
@@ -135,7 +182,7 @@ impl Doc {
         lo
     }
     fn end(&self, n: usize) -> usize {
-        if n + 1 == self.lines.len() {
+        if n + 1 == self.line_count() {
             self.s.len()
         } else {
             self.start(n + 1) - 1
@@ -152,6 +199,9 @@ impl Doc {
         }
     }
     fn raw(&mut self, a: usize, b: usize, v: &str) {
+        if self.sparse_count != 0 {
+            self.dense_index(self.sparse_count);
+        }
         self.high = false;
         let i = self.line(a) + 1;
         let j = self.line(b) + 1;

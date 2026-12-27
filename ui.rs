@@ -343,7 +343,7 @@ impl Ui {
         drop(band);
         self.screen.body.release();
         self.screen.x.fill(0, y, w, h - y - bh, colors[0]);
-        let total = m.lines.len().max(1);
+        let total = m.line_count().max(1);
         let rail = (h - 2 * bh).max(1);
         let thumb = (rail * self.rows.len() as i32 / (total.min(1_000_000_000) as i32))
             .clamp(8, rail.max(8));
