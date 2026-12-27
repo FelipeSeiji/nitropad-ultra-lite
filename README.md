@@ -1,6 +1,6 @@
-# NitroPad Rust 1.1.0 • Linux x86-64
+# NitroPad Rust 1.1.1 • Linux x86-64
 
-[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/download/v1.1.0/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
+[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/download/v1.1.1/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
 
 Se clonou o repositório, execute `./build.sh` antes de instalar.
 
