@@ -212,6 +212,7 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
     let mut jump = 1usize;
     let mut tab = None;
     let mut enc = String::new();
+    let mut display: Option<&'static str> = None;
     let mut literal = false;
     let mut it = (1..argc).map(|i| {
         CStr::from_ptr(*args.add(i)).to_str().unwrap_or_else(|_| {
@@ -224,8 +225,17 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
             paths.push(s);
             continue;
         }
-        match s {
-            "--" => literal = true,
+        let (option, inline) = s.split_once('=').unwrap_or((s, ""));
+        let mut argument = || {
+            let value = if option.len() == s.len() { it.next().unwrap_or("") } else { inline };
+            if value.is_empty() {
+                msg(b"Falta valor para opcao. Consulte --help.\n");
+                exit(1)
+            }
+            value
+        };
+        match option {
+            "--" if s == "--" => literal = true,
             "--version" => {
                 send(1, b"NitroPad Ultra Lite 1.1 Rust\n");
                 exit(0)
@@ -233,13 +243,17 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
             "--help" => {
                 send(
                     1,
-                    b"nitropad [--jump N] [--tab-width N] [--codeset UTF-8] [arquivo... | -]\n",
+                    b"nitropad [--display=:0] [--jump=N] [--tab-width=N] [--codeset=UTF-8] [arquivo... | -]\n",
                 );
                 exit(0)
             }
-            "--jump" => jump = it.next().and_then(|v| v.parse().ok()).unwrap_or(1),
-            "--tab-width" => tab = it.next().and_then(|v| v.parse::<usize>().ok()),
-            "--codeset" => enc = it.next().unwrap_or("").into(),
+            "--jump" => jump = argument().parse().unwrap_or(1),
+            "--tab-width" => tab = Some(argument().parse::<usize>().unwrap_or_else(|_| {
+                msg(b"Largura de tabulacao invalida.\n");
+                exit(1)
+            })),
+            "--codeset" => enc = argument().into(),
+            "--display" => display = Some(argument()),
             _ => paths.push(s),
         }
     }
@@ -259,7 +273,15 @@ unsafe extern "C" fn start(stack: *const usize) -> ! {
     let cfg = config(&file);
     let w = int(&cfg, "largura", 780).clamp(420, 4096) as i32;
     let h = int(&cfg, "altura", 520).clamp(410, 3000) as i32;
-    let Some(x) = x::X::connect(&getenv, w, h) else {
+    let env = |key: &[u8]| {
+        if key == b"DISPLAY=" {
+            if let Some(value) = display {
+                return value.as_bytes();
+            }
+        }
+        getenv(key)
+    };
+    let Some(x) = x::X::connect(&env, w, h) else {
         msg(b"X11 local indisponivel.\n");
         exit(1)
     };
