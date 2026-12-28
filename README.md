@@ -1,6 +1,10 @@
-# NitroPad Rust 1.1.1 • Linux x86-64
+# NitroPad Rust 1.1.2 • Linux x86-64
 
-[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/download/v1.1.1/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
+## Renderização adaptativa em v1.1.2
+
+O editor envia faixas de pixels diretamente ao X11. Ao mover o cursor sem seleção nem rolagem, redesenha as linhas anterior e atual. Também agrupa eventos de redimensionamento.
+
+[Baixar pacote Linux x86-64](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases/download/v1.1.2/NitroPad-Rust-linux-x86_64.tar.gz) · [Releases](https://github.com/FelipeSeiji/nitropad-ultra-lite/releases)
 
 Se clonou o repositório, execute `./build.sh` antes de instalar.
 

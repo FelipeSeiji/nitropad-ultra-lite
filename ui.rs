@@ -212,6 +212,9 @@ impl Ui {
         v
     }
     fn draw(&mut self, m: &Doc) {
+        self.draw_rows(m, None);
+    }
+    fn draw_rows(&mut self, m: &Doc, old_line: Option<usize>) {
         let colors = self.screen.cols;
         let (w, h) = (self.screen.x.w, self.screen.x.h);
         let bh = self.screen.height();
@@ -234,16 +237,18 @@ impl Ui {
             self.last_title = title
         }
         let buttons = self.menu_layout();
-        let mut bar = Band::new(w, bh as usize, colors[1]);
-        for (i, (name, _)) in MENUS.iter().enumerate() {
-            if self.menu == i {
-                bar.rect(buttons[i], buttons[i + 1] - buttons[i], colors[5])
+        if old_line.is_none() {
+            let mut bar = Band::new(w, bh as usize, colors[1]);
+            for (i, (name, _)) in MENUS.iter().enumerate() {
+                if self.menu == i {
+                    bar.rect(buttons[i], buttons[i + 1] - buttons[i], colors[5])
+                }
+                bar.text(&mut self.screen.small, buttons[i] + 12, name, colors[2]);
             }
-            bar.text(&mut self.screen.small, buttons[i] + 12, name, colors[2]);
+            bar.show(&mut self.screen.x, 0, 0);
+            drop(bar);
+            self.screen.small.release();
         }
-        bar.show(&mut self.screen.x, 0, 0);
-        drop(bar);
-        self.screen.small.release();
         let mut y = bh + 6;
         self.screen.x.fill(0, bh, w, 6, colors[0]);
         let mut p = self.first;
@@ -257,6 +262,11 @@ impl Ui {
             let (end, n) = self.row(m, p);
             let ln = m.line(p);
             self.rows.push((p, end));
+            if old_line.is_some_and(|old| ln != old && ln != line) {
+                y += lh;
+                p = n;
+                continue;
+            }
             band.pixels
                 .fill(if ln == line { colors[6] } else { colors[0] });
             let mut pos = left - self.horiz;

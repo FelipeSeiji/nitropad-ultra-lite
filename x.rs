@@ -140,7 +140,7 @@ impl X {
             inc: false,
             incoming: Vec::new(),
             dropping: false,
-            buf: vec![0; 32768],
+            buf: vec![0; 1024],
             used: 0,
         };
         x.clipboard = x.atom(b"CLIPBOARD")?;
@@ -244,12 +244,10 @@ impl X {
         if w <= 0 || pix.is_empty() {
             return;
         }
-        let step = (self.buf.len() - 24) / (4 * w as usize);
+        // The band already owns the pixels. Send directly, without a staging copy.
+        let step = (32744 / (4 * w as usize)).max(1);
         for (j, part) in pix.chunks(w as usize * step.max(1)).enumerate() {
             let n = part.len() * 4;
-            if self.used + 24 + n > self.buf.len() {
-                self.flush()
-            }
             self.req(&[
                 72 | 512 | ((6 + part.len() as u32) << 16),
                 self.win,
@@ -258,9 +256,10 @@ impl X {
                 pair(x, y + (j * step) as i32),
                 24 << 8,
             ]);
-            self.buf[self.used..self.used + n]
-                .copy_from_slice(unsafe { core::slice::from_raw_parts(part.as_ptr().cast(), n) });
-            self.used += n;
+            self.flush();
+            send(self.fd.0, unsafe {
+                core::slice::from_raw_parts(part.as_ptr().cast(), n)
+            });
         }
     }
     fn client(&mut self, dest: u32, window: u32, atom: u32, mask: u32, values: [u32; 5]) {
@@ -283,6 +282,18 @@ impl X {
             let mut e = [0; 32];
             if self.fd.exact(&mut e).is_none() {
                 exit(1)
+            }
+            if matches!(e[0] & 127, 12 | 22) {
+                batch::damage(
+                    self.fd.0,
+                    &mut e,
+                    if adaptive::pressure() != 0 { 512 } else { 192 },
+                );
+                if e[0] & 127 == 22 {
+                    self.w = (u16at(&e, 20) as i32).clamp(1, 8000);
+                    self.h = (u16at(&e, 22) as i32).clamp(1, 8000);
+                }
+                return Event::Redraw;
             }
             let kind = e[0] & 127;
             match kind {
@@ -322,16 +333,6 @@ impl X {
                         u16at(&e, 26) as i16 as i32,
                         e[28],
                     )
-                }
-                12 if e[16] == 0 => return Event::Redraw,
-                22 => {
-                    let w = u16at(&e, 20) as i32;
-                    let h = u16at(&e, 22) as i32;
-                    if (w, h) != (self.w, self.h) {
-                        self.w = w.clamp(1, 8000);
-                        self.h = h.clamp(1, 8000);
-                        return Event::Redraw;
-                    }
                 }
                 28 if self.inc && e[16] == 0 && num(&e, 8) == self.prop && self.waiting == 1 => {
                     self.get_prop()

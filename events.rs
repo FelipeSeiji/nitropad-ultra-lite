@@ -37,11 +37,19 @@ impl Ui {
     }
     unsafe fn run(&mut self, m: &mut Doc) {
         let mut follow = true;
+        let mut cursor_move = None;
         loop {
             if follow {
                 self.reveal(m)
             }
-            self.draw(m);
+            let changed = cursor_move.take().and_then(|(old, first, x)| {
+                if (first, x) == (self.first, self.horiz) {
+                    Some(old)
+                } else {
+                    None
+                }
+            });
+            self.draw_rows(m, changed);
             follow = true;
             match self.screen.x.event(self.screen.copy.as_bytes()) {
                 Event::Close => {
@@ -104,8 +112,20 @@ impl Ui {
                     if k == 0xff1b {
                         self.screen.dead = 0
                     }
+                    let old = (m.line(m.pos), self.first, self.horiz);
+                    let plain = matches!(k, 0xff51..=0xff54)
+                        && mods == 0
+                        && self.menu >= 5
+                        && m.anchor == m.pos
+                        && !m.high
+                        && !self.prefix
+                        && self.screen.dead == 0;
+                    let rev = m.rev;
                     if !self.handle(m, k, mods) {
                         break;
+                    }
+                    if plain && m.rev == rev && m.anchor == m.pos && !m.high && self.menu >= 5 {
+                        cursor_move = Some(old);
                     }
                 }
                 Event::Pointer(button, x, y, mods) => {
